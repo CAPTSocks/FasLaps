@@ -59,8 +59,11 @@ class RaceDataBox extends StatelessWidget {
                 value,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 66,
+                  fontSize: 62,
                   fontWeight: FontWeight.bold,
+                     fontFeatures: [
+                      FontFeature.tabularFigures(),
+                    ]
                 ),
               ),
             ),
