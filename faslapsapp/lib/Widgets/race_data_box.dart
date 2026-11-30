@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:faslapsapp/Theme/app_colors.dart';
+import 'dart:ui' show FontFeature;
 
 class RaceDataBox extends StatelessWidget {
   final String title;
@@ -17,7 +18,7 @@ class RaceDataBox extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: hasTitle ? 14 : 8,
+        vertical: hasTitle ? 14 : 1,
         horizontal: 8,
       ),
       decoration: const BoxDecoration(
@@ -46,6 +47,9 @@ class RaceDataBox extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
+                    fontFeatures: [
+                      FontFeature.tabularFigures(),
+                    ]
                   ),
                 ),
               ],
@@ -55,7 +59,7 @@ class RaceDataBox extends StatelessWidget {
                 value,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 56,
+                  fontSize: 66,
                   fontWeight: FontWeight.bold,
                 ),
               ),

@@ -1,6 +1,63 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+const Color _medianColor = Colors.purpleAccent;
+
+class _MedianResult {
+  final double time;
+  final int lapIndex;
+  final int excludedCount;
+
+  const _MedianResult({
+    required this.time,
+    required this.lapIndex,
+    required this.excludedCount,
+  });
+}
+
+_MedianResult _calculateMedian(List<double> lapTimes) {
+  // Sort indices so the bars stay in their original chronological order.
+  final sortedIndices = List<int>.generate(lapTimes.length, (index) => index);
+
+  sortedIndices.sort((a, b) {
+    final comparison = lapTimes[a].compareTo(lapTimes[b]);
+    return comparison != 0 ? comparison : a.compareTo(b);
+  });
+
+  // Keep all laps when there are three or fewer.
+  final excludedCount = sortedIndices.length > 3 ? 3 : 0;
+
+  if (excludedCount > 0) {
+    sortedIndices.removeRange(
+      sortedIndices.length - excludedCount,
+      sortedIndices.length,
+    );
+  }
+
+  final middle = sortedIndices.length ~/ 2;
+
+  if (sortedIndices.length.isOdd) {
+    final medianIndex = sortedIndices[middle];
+
+    return _MedianResult(
+      time: lapTimes[medianIndex],
+      lapIndex: medianIndex,
+      excludedCount: excludedCount,
+    );
+  }
+
+  // With two middle laps, use their average for the line and highlight
+  // the faster middle lap, which corresponds to an actual bar.
+  final lowerIndex = sortedIndices[middle - 1];
+  final upperIndex = sortedIndices[middle];
+
+  return _MedianResult(
+    time: (lapTimes[lowerIndex] + lapTimes[upperIndex]) / 2,
+    lapIndex: lowerIndex,
+    excludedCount: excludedCount,
+  );
+}
+
 class HistoryLapTimeGraph extends StatefulWidget {
   final List<double> lapTimes;
 
@@ -33,7 +90,7 @@ class _HistoryLapTimeGraphState extends State<HistoryLapTimeGraph> {
     setState(() {
       _isScrollable = maxExtent > 0;
       _scrollProgress = maxExtent > 0
-          ? (_scrollController.offset / maxExtent).clamp(0.0, 1.0)
+          ? (_scrollController.offset / maxExtent).clamp(0.0, 1.0).toDouble()
           : 0.0;
     });
   }
@@ -60,89 +117,148 @@ class _HistoryLapTimeGraphState extends State<HistoryLapTimeGraph> {
     }
 
     final lapTimes = widget.lapTimes;
+    final median = _calculateMedian(lapTimes);
 
-    return SizedBox(
-      height: 136,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final availableWidth = constraints.maxWidth;
-          final graphViewportWidth = availableWidth - axisWidth;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth;
+        final graphViewportWidth = availableWidth - axisWidth;
 
-          final lapWidth = graphViewportWidth / maxVisibleLaps;
+        final lapWidth = graphViewportWidth / maxVisibleLaps;
 
-          final graphWidth = math.max(
-            graphViewportWidth,
-            lapWidth * lapTimes.length,
-          );
+        final graphWidth = math.max(
+          graphViewportWidth,
+          lapWidth * lapTimes.length,
+        );
 
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted || !_scrollController.hasClients) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_scrollController.hasClients) return;
 
-            final scrollable = _scrollController.position.maxScrollExtent > 0;
+          final scrollable = _scrollController.position.maxScrollExtent > 0;
 
-            if (_isScrollable != scrollable) {
-              setState(() {
-                _isScrollable = scrollable;
-              });
-            }
-          });
+          if (_isScrollable != scrollable) {
+            setState(() {
+              _isScrollable = scrollable;
+            });
+          }
+        });
 
-          return Column(
-            children: [
-              SizedBox(
-                height: 130,
-                child: Row(
-                  children: [
-                    // Fixed Y-axis labels.
-                    SizedBox(
-                      width: axisWidth,
-                      height: 130,
-                      child: CustomPaint(
-                        painter: HistoryLapTimeAxisPainter(lapTimes: lapTimes),
-                      ),
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 130,
+              child: Row(
+                children: [
+                  // Fixed Y-axis labels.
+                  SizedBox(
+                    width: axisWidth,
+                    height: 130,
+                    child: CustomPaint(
+                      painter: HistoryLapTimeAxisPainter(lapTimes: lapTimes),
                     ),
+                  ),
 
-                    // Scrollable graph bars.
-                    Expanded(
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: graphWidth,
-                          height: 130,
-                          child: CustomPaint(
-                            painter: HistoryLapTimeGraphPainter(
-                              lapTimes: lapTimes,
-                            ),
+                  // Scrollable graph bars.
+                  Expanded(
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(
+                        width: graphWidth,
+                        height: 130,
+                        child: CustomPaint(
+                          painter: HistoryLapTimeGraphPainter(
+                            lapTimes: lapTimes,
+                            medianTime: median.time,
+                            medianLapIndex: median.lapIndex,
                           ),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+            ),
 
-              if (_isScrollable)
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: _scrollProgress,
-                      minHeight: 3,
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        Color.fromARGB(255, 10, 113, 240),
-                      ),
+            // Scroll position indicator.
+            if (_isScrollable)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: _scrollProgress,
+                    minHeight: 3,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      Color.fromARGB(255, 10, 113, 240),
                     ),
                   ),
                 ),
-            ],
-          );
-        },
-      ),
+              ),
+
+            const SizedBox(height: 1),
+
+            // Median legend with a long-press explanation.
+            Tooltip(
+              triggerMode: TooltipTriggerMode.longPress,
+              showDuration: const Duration(seconds: 8),
+              message:
+                  'The median is the middle lap time after sorting laps '
+                  'from fastest to slowest.\n\n'
+                  '${median.excludedCount > 0 ? 'The three slowest laps are excluded from the calculation to reduce the impact of unusually slow laps.' : 'When three or fewer laps are available, all laps are included.'}\n\n'
+                  'If there are two middle laps, their average is used '
+                  'and the faster middle lap is highlighted in purple.',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 8,
+                  horizontal: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Purple dashed line legend.
+                    SizedBox(
+                      width: 26,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: List.generate(
+                          3,
+                          (_) => Container(
+                            width: 6,
+                            height: 2,
+                            color: _medianColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Median: ${median.time.toStringAsFixed(3)}s',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(
+                      Icons.info_outline,
+                      size: 16,
+                      color: Colors.grey,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -218,26 +334,22 @@ class HistoryLapTimeAxisPainter extends CustomPainter {
 
 class HistoryLapTimeGraphPainter extends CustomPainter {
   final List<double> lapTimes;
+  final double medianTime;
+  final int medianLapIndex;
 
-  HistoryLapTimeGraphPainter({required this.lapTimes});
-
-  double _calculateMedian() {
-    final sortedTimes = List<double>.of(lapTimes)..sort();
-
-    final middle = sortedTimes.length ~/ 2;
-
-    if (sortedTimes.length.isOdd) {
-      return sortedTimes[middle];
-    }
-
-    return (sortedTimes[middle - 1] + sortedTimes[middle]) / 2;
-  }
+  HistoryLapTimeGraphPainter({
+    required this.lapTimes,
+    required this.medianTime,
+    required this.medianLapIndex,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     const rightPadding = 4.0;
     const topPadding = 20.0;
     const bottomPadding = 18.0;
+
+    if (lapTimes.isEmpty) return;
 
     final graphRect = Rect.fromLTRB(
       0,
@@ -251,8 +363,6 @@ class HistoryLapTimeGraphPainter extends CustomPainter {
       ..strokeWidth = 1;
 
     final barPaint = Paint()..style = PaintingStyle.fill;
-
-    if (lapTimes.isEmpty) return;
 
     final longestLap = lapTimes.reduce(math.max);
     final maxTime = math.max(1.0, (longestLap * 1.15).ceilToDouble());
@@ -272,33 +382,6 @@ class HistoryLapTimeGraphPainter extends CustomPainter {
         Offset(graphRect.right, y),
         gridPaint,
       );
-
-      // Draw median lap time line.
-      final medianLap = _calculateMedian();
-
-      final medianY = graphRect.bottom - (medianLap / maxTime) * graphHeight;
-
-      final medianPaint = Paint()
-        ..color = Colors.purpleAccent
-        ..strokeWidth = 2
-        ..style = PaintingStyle.stroke;
-
-      const dashWidth = 6.0;
-      const dashSpace = 4.0;
-
-      double startX = graphRect.left;
-
-      while (startX < graphRect.right) {
-        final endX = math.min(startX + dashWidth, graphRect.right);
-
-        canvas.drawLine(
-          Offset(startX, medianY),
-          Offset(endX, medianY),
-          medianPaint,
-        );
-
-        startX += dashWidth + dashSpace;
-      }
     }
 
     // Calculate bar dimensions.
@@ -307,14 +390,11 @@ class HistoryLapTimeGraphPainter extends CustomPainter {
 
     final fastestLap = lapTimes.reduce(math.min);
 
-    // Draw bars.
+    // Draw bars in their original chronological order.
     for (int i = 0; i < lapTimes.length; i++) {
       final lapTime = lapTimes[i];
-
       final barHeight = (lapTime / maxTime) * graphHeight;
-
       final centerX = graphRect.left + (i * barSlotWidth) + (barSlotWidth / 2);
-
       final barTop = graphRect.bottom - barHeight;
 
       final barRect = Rect.fromLTRB(
@@ -324,10 +404,10 @@ class HistoryLapTimeGraphPainter extends CustomPainter {
         graphRect.bottom,
       );
 
-      if (lapTime == fastestLap) {
+      if (i == medianLapIndex) {
+        barPaint.color = _medianColor;
+      } else if (lapTime == fastestLap) {
         barPaint.color = Colors.orange;
-      // } else if (i == lapTimes.length - 1) {
-      //   barPaint.color = const Color(0xFF22C55E);
       } else {
         barPaint.color = const Color(0xFF3987C9);
       }
@@ -341,10 +421,40 @@ class HistoryLapTimeGraphPainter extends CustomPainter {
         barPaint,
       );
     }
+
+    // Draw the dashed median line once, over the bars.
+    final medianY = graphRect.bottom - (medianTime / maxTime) * graphHeight;
+
+    final medianPaint = Paint()
+      ..color = _medianColor
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+
+    const dashWidth = 6.0;
+    const dashSpace = 4.0;
+
+    double startX = graphRect.left;
+
+    while (startX < graphRect.right) {
+      final endX = math.min(startX + dashWidth, graphRect.right);
+
+      canvas.drawLine(
+        Offset(startX, medianY),
+        Offset(endX, medianY),
+        medianPaint,
+      );
+
+      startX += dashWidth + dashSpace;
+    }
   }
 
   @override
   bool shouldRepaint(covariant HistoryLapTimeGraphPainter oldDelegate) {
+    if (oldDelegate.medianTime != medianTime ||
+        oldDelegate.medianLapIndex != medianLapIndex) {
+      return true;
+    }
+
     if (oldDelegate.lapTimes.length != lapTimes.length) {
       return true;
     }

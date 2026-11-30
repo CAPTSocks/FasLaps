@@ -28,7 +28,7 @@ class RaceDetailsPage extends StatelessWidget {
       ..sort((a, b) => a.lapTimeSeconds.compareTo(b.lapTimeSeconds));
 
     final topFive = hotLaps.take(5).toList();
-
+    final double fontSize = 16.0;
     return Scaffold(
       appBar: AppBar(title: const Text("Race Details")),
       body: Padding(
@@ -95,12 +95,12 @@ class RaceDetailsPage extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 6),
 
             // Lap time graph.
             HistoryLapTimeGraph(lapTimes: lapTimes.reversed.toList()),
 
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
 
             // Lap history table header.
             Container(
@@ -152,7 +152,7 @@ class RaceDetailsPage extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 4),
+            const SizedBox(height: 1),
 
             // Lap history.
             Expanded(
@@ -180,6 +180,7 @@ class RaceDetailsPage extends StatelessWidget {
                                 child: Text(
                                   "${lap.lapNumber}",
                                   textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: fontSize),
                                 ),
                               ),
                               Expanded(
@@ -187,6 +188,7 @@ class RaceDetailsPage extends StatelessWidget {
                                 child: Text(
                                   "${lap.lapTimeSeconds.toStringAsFixed(2)}s",
                                   textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: fontSize),
                                 ),
                               ),
                               Expanded(
@@ -194,6 +196,7 @@ class RaceDetailsPage extends StatelessWidget {
                                 child: Text(
                                   "${lap.racePosition}",
                                   textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: fontSize),
                                 ),
                               ),
                               Expanded(
@@ -203,6 +206,7 @@ class RaceDetailsPage extends StatelessWidget {
                                       ? "${lap.behindLeaderSeconds!.toStringAsFixed(2)}s"
                                       : "-",
                                   textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: fontSize),
                                 ),
                               ),
                             ],
@@ -212,7 +216,7 @@ class RaceDetailsPage extends StatelessWidget {
                     ),
             ),
 
-            const SizedBox(height: 6),
+            const SizedBox(height: 1),
 
             // Fastest Laps section.
             _buildFastestLaps(context, topFive),
@@ -272,7 +276,7 @@ class RaceDetailsPage extends StatelessWidget {
     final theme = Theme.of(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
 
-final textScale = (screenWidth / 400).clamp(1.0, 1.8);
+    final textScale = (screenWidth / 400).clamp(1.0, 1.8);
 
     return Container(
       padding: const EdgeInsets.all(8),
@@ -353,7 +357,7 @@ final textScale = (screenWidth / 400).clamp(1.0, 1.8);
                                       "${lap.lapTimeSeconds.toStringAsFixed(2)}s",
                                       maxLines: 1,
                                       softWrap: false,
-                                      style:  TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12 * textScale,
                                         height: 1.0,
                                         fontWeight: FontWeight.bold,
@@ -364,7 +368,7 @@ final textScale = (screenWidth / 400).clamp(1.0, 1.8);
                                       "Lap# ${lap.lapNumber.toStringAsFixed(0)}",
                                       maxLines: 1,
                                       softWrap: false,
-                                      style:  TextStyle(
+                                      style: TextStyle(
                                         fontSize: 10 * textScale,
                                         height: 1.0,
                                         fontWeight: FontWeight.bold,
