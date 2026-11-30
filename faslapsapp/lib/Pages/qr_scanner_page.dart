@@ -38,7 +38,10 @@ Uri buildWebSocketUri(String input) {
     );
   }
 
-  return uri;
+  return uri.replace(
+    port: uri.hasPort ? uri.port : 5000,
+    path: uri.path.isEmpty || uri.path == '/' ? '/mobile' : uri.path,
+  );
 }
 
 class QRScannerPage extends StatefulWidget {
@@ -76,27 +79,23 @@ class _QRScannerPageState extends State<QRScannerPage> {
   }
 
   Future<void> _testServerConnection(Uri uri) async {
-    final connectionUri = Uri(
-      scheme: uri.scheme,
-      host: uri.host,
-      port: uri.hasPort ? uri.port : 5000,
-      path: uri.path.isEmpty || uri.path == '/' ? '/mobile' : uri.path,
-    );
+    debugPrint("Testing WebSocket connection: $uri");
 
-    debugPrint("Testing WebSocket connection: $connectionUri");
-
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     WebSocket? socket;
 
     try {
       socket = await WebSocket.connect(
-        connectionUri.toString(),
-      ).timeout(const Duration(seconds: 5));
+        uri.toString(),
+        customClient: client,
+      ).timeout(const Duration(seconds: 10));
 
       // The connection was successful.
       // Close this temporary connection before starting the
       // actual background service connection.
       await socket.close();
     } finally {
+      client.close(force: true);
       // Ensure the temporary socket is closed if anything goes wrong.
       if (socket != null && socket.readyState != WebSocket.closed) {
         await socket.close();
@@ -104,7 +103,11 @@ class _QRScannerPageState extends State<QRScannerPage> {
     }
   }
 
+  bool _opening = false;
+
   Future<void> _connectToSocket(String input) async {
+    if (_opening) return;
+    _opening = true;
     debugPrint("Connecting using input: '$input'");
     try {
       // Step 1: Validate the IP address.
@@ -134,7 +137,7 @@ class _QRScannerPageState extends State<QRScannerPage> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => RaceMonitorPage(serverAddress: uri.host),
+          builder: (_) => RaceMonitorPage(serverAddress: uri.toString()),
         ),
       );
     } on FormatException catch (e) {
@@ -159,7 +162,7 @@ class _QRScannerPageState extends State<QRScannerPage> {
 
       setState(() {
         ipError =
-            "Could not reach the server. Check the IP address and make sure the server is running.";
+            "Could not reach the server. Check the IP and Wi-Fi. On iPhone, also check Local Network access for FasLaps in Settings.";
         connectionStatus = "Server Unavailable";
         scannedCode = null;
       });
@@ -182,6 +185,8 @@ class _QRScannerPageState extends State<QRScannerPage> {
       });
 
       debugPrint("Server connection test failed: $e");
+    } finally {
+      _opening = false;
     }
   }
 

@@ -7,7 +7,6 @@ import 'package:faslapsapp/Models/lap_data.dart';
 import 'package:faslapsapp/Models/race_info.dart';
 import 'package:faslapsapp/Models/race_time.dart';
 import 'package:faslapsapp/services/background_race_service.dart';
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:faslapsapp/services/race_history_service.dart';
 import 'package:faslapsapp/Widgets/race_data_box.dart';
 import 'package:faslapsapp/Models/fuel_data.dart';
@@ -22,6 +21,7 @@ import 'package:faslapsapp/Pages/race_details_page.dart';
 import 'package:faslapsapp/Theme/app_colors.dart';
 import 'dart:async';
 import '../widgets/lap_time_graph.dart';
+
 class RaceMonitorPage extends StatefulWidget {
   final String serverAddress;
 
@@ -92,6 +92,8 @@ class _RaceMonitorPageState extends State<RaceMonitorPage> {
     }
   }
 
+  bool _leavingRace = false;
+
   void _updateTTSSettings() {
     BackgroundRaceService.setTTSSettings(
       lastLap: readLastLap,
@@ -150,7 +152,6 @@ class _RaceMonitorPageState extends State<RaceMonitorPage> {
     super.initState();
     _initForegroundTaskListener();
 
-    BackgroundRaceService.requestRaceHistory();
 
     _initializeTTSSettings();
   }
@@ -167,7 +168,10 @@ class _RaceMonitorPageState extends State<RaceMonitorPage> {
   Future<void> _startRace() async {
     await BackgroundRaceService.requestPermissions();
 
+    if (!mounted || _leavingRace) return;
     await BackgroundRaceService.start();
+    if (!mounted || _leavingRace) return;
+    BackgroundRaceService.requestRaceHistory();
 
     _updateTTSSettings();
 
@@ -177,7 +181,7 @@ class _RaceMonitorPageState extends State<RaceMonitorPage> {
   @override
   void dispose() {
     // Remove this page's listener.
-    FlutterForegroundTask.removeTaskDataCallback(_onReceiveTaskData);
+    BackgroundRaceService.removeListener(_onReceiveTaskData);
 
     _displayTimer?.cancel();
 
@@ -191,7 +195,7 @@ class _RaceMonitorPageState extends State<RaceMonitorPage> {
   }
 
   void _initForegroundTaskListener() {
-    FlutterForegroundTask.addTaskDataCallback(_onReceiveTaskData);
+    BackgroundRaceService.addListener(_onReceiveTaskData);
   }
 
   void _onReceiveTaskData(Object data) async {
@@ -845,6 +849,7 @@ class _RaceMonitorPageState extends State<RaceMonitorPage> {
       return;
     }
 
+    _leavingRace = true;
     if (shouldSave && currentRaceInfo != null) {
       await RaceHistoryService.saveRace(
         currentRaceInfo!,
