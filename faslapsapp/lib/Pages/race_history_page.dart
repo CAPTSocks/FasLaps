@@ -29,6 +29,7 @@ class _RaceHistoryPageState extends State<RaceHistoryPage> {
     setState(() {
       savedRaces = races.reversed.toList();
       isLoading = false;
+      
     });
   }
 

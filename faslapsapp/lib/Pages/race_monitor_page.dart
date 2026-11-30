@@ -22,7 +22,6 @@ import 'package:faslapsapp/Pages/race_details_page.dart';
 import 'package:faslapsapp/Theme/app_colors.dart';
 import 'dart:async';
 import '../widgets/lap_time_graph.dart';
-
 class RaceMonitorPage extends StatefulWidget {
   final String serverAddress;
 
