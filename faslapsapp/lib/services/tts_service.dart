@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_tts/flutter_tts.dart';
 import '../Models/lap_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +22,17 @@ class TtsService {
     speechRate = prefs.getDouble('speechRate') ?? 0.5;
     volume = prefs.getDouble('volume') ?? 1.0;
     pitch = prefs.getDouble('pitch') ?? 1.0;
+
+    // Experimental iOS background lap announcements. An active audio
+    // session does not guarantee execution while the device is locked.
+    if (Platform.isIOS) {
+      await _tts.setSharedInstance(true);
+      await _tts.setIosAudioCategory(
+        IosTextToSpeechAudioCategory.playback,
+        [IosTextToSpeechAudioCategoryOptions.mixWithOthers],
+      );
+      await _tts.autoStopSharedSession(false);
+    }
 
     await _tts.setLanguage("en-US");
     await _tts.setSpeechRate(speechRate);

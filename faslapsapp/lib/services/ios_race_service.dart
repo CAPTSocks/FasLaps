@@ -10,11 +10,14 @@ class IosRaceService with WidgetsBindingObserver {
 
   Future<void> start() async {
     if (_session != null) return;
-    final session = RaceSocketSession((event) {
-      for (final callback in listeners.toList()) {
-        callback(event);
-      }
-    });
+    final session = RaceSocketSession(
+      (event) {
+        for (final callback in listeners.toList()) {
+          callback(event);
+        }
+      },
+      pingInterval: const Duration(seconds: 15),
+    );
     _session = session;
     WidgetsBinding.instance.addObserver(this);
     _paused = WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused;
@@ -41,11 +44,14 @@ class IosRaceService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       _paused = true;
-      _session?.suspend();
+      // Keep the existing connection for the background audio experiment.
+      // iOS may still suspend the app between spoken announcements.
+      debugPrint('iOS race service: backgrounded; retaining socket');
     } else if (state == AppLifecycleState.resumed && _paused) {
       _paused = false;
       final address = _pendingAddress;
       _pendingAddress = null;
+      debugPrint('iOS race service: resumed');
       if (address == null) {
         _session?.resume();
       } else {

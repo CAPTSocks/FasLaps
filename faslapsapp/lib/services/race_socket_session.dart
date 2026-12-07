@@ -4,6 +4,7 @@ import 'package:faslapsapp/Models/race_finished.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+import 'package:web_socket_channel/io.dart';
 
 import 'package:faslapsapp/Models/lap_data.dart';
 import 'package:faslapsapp/Models/race_info.dart';
@@ -12,8 +13,9 @@ import 'package:faslapsapp/Models/fuel_data.dart';
 import 'package:faslapsapp/Models/race_time.dart';
 
 class RaceSocketSession {
-  RaceSocketSession(this.emit);
+  RaceSocketSession(this.emit, {this.pingInterval});
   final void Function(Object) emit;
+  final Duration? pingInterval;
   Timer? _registrationTimer;
   WebSocketChannel? _socketChannel;
   StreamSubscription? _socketSubscription;
@@ -145,6 +147,11 @@ class RaceSocketSession {
   void resume() {
     if (_serverAddress == null) return;
     _shouldReconnect = true;
+    // Preserve a live or in-progress socket. If disconnected, retry now
+    // rather than waiting for a backgrounded reconnect timer.
+    if (_socketChannel != null) return;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     unawaited(_openConnection());
   }
 
@@ -166,7 +173,10 @@ class RaceSocketSession {
       final uri = address.contains('://')
           ? Uri.parse(address)
           : Uri(scheme: 'ws', host: address, port: 5000, path: '/mobile');
-      final channel = WebSocketChannel.connect(uri);
+      // Only iOS opts into ping/pong health checks for this experiment.
+      final channel = pingInterval == null
+          ? WebSocketChannel.connect(uri)
+          : IOWebSocketChannel.connect(uri, pingInterval: pingInterval);
       _socketChannel = channel;
       _socketSubscription = channel.stream.listen((event) {
         if (generation == _connectionGeneration && event is String) {
