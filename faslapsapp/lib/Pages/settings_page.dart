@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import '../services/ios_race_soundtrack.dart';
 //import 'main_menu_page.dart';
 import '../services/tts_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +16,8 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final TtsService ttsService = TtsService.instance;
   bool keepScreenOn = false;
+  bool raceSoundtrackEnabled = false;
+  double raceSoundtrackVolume = 0.25;
 
   @override
   void initState() {
@@ -27,6 +32,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
     setState(() {
       keepScreenOn = prefs.getBool('keepScreenOn') ?? false;
+      raceSoundtrackEnabled =
+          prefs.getBool(IosRaceSoundtrack.enabledKey) ?? false;
+      raceSoundtrackVolume = (prefs.getDouble(IosRaceSoundtrack.volumeKey) ?? 0.25)
+          .clamp(0.1, 1.0).toDouble();
     });
   }
 
@@ -40,6 +49,19 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {
       keepScreenOn = value;
     });
+  }
+
+  Future<void> _saveSoundtrackEnabled(bool value) async {
+    setState(() => raceSoundtrackEnabled = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(IosRaceSoundtrack.enabledKey, value);
+    await IosRaceSoundtrack.instance.refreshSettings();
+  }
+
+  Future<void> _saveSoundtrackVolume(double value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(IosRaceSoundtrack.volumeKey, value);
+    await IosRaceSoundtrack.instance.refreshSettings();
   }
 
   Future<void> _changeTtsSettings(BuildContext context) async {
@@ -236,7 +258,9 @@ class _SettingsPageState extends State<SettingsPage> {
       appBar: AppBar(title: const Text("Settings")),
 
       body: Center(
-        child: Column(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ConstrainedBox(
@@ -322,8 +346,46 @@ ConstrainedBox(
 ),
 
 
+            if (Platform.isIOS) ...[
+              const SizedBox(height: 15),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      children: [
+                        SwitchListTile(
+                          title: const Text('Race Soundtrack (Experimental)'),
+                          subtitle: const Text(
+                            'Play instrumental music during races, including '
+                            'when the phone is locked.',
+                          ),
+                          value: raceSoundtrackEnabled,
+                          onChanged: _saveSoundtrackEnabled,
+                        ),
+                        if (raceSoundtrackEnabled) ...[
+                          Text('Music volume: ${(raceSoundtrackVolume * 100).round()}%'),
+                          Slider(
+                            value: raceSoundtrackVolume,
+                            min: 0.1,
+                            max: 1.0,
+                            divisions: 18,
+                            onChanged: (value) => setState(
+                              () => raceSoundtrackVolume = value,
+                            ),
+                            onChangeEnd: _saveSoundtrackVolume,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
           ],
+        ),
         ),
       ),
     );

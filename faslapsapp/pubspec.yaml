@@ -39,6 +39,8 @@ dependencies:
   web_socket_channel: ^3.0.3
   shared_preferences: ^2.5.5
   flutter_tts: ^4.2.5
+  just_audio: ^0.10.5
+  audio_session: ^0.2.2
   flutter_local_notifications: ^22.3.1
   wakelock_plus: ^1.4.0
   
@@ -66,6 +68,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/race_soundtrack.wav
 
 flutter_launcher_icons:
   android: true
